@@ -1,0 +1,52 @@
+@page
+@model AlertsModel
+@{
+    ViewData["Title"] = "Alerts";
+}
+
+<h1 class="mb-3">My price alerts</h1>
+
+@if (Model.Items.Count == 0)
+{
+    <p class="text-muted">No alerts yet. Open a game from the <a asp-page="/Index">catalog</a> to set one.</p>
+}
+else
+{
+    <table class="table align-middle">
+        <thead>
+            <tr><th>Game</th><th>Target</th><th>Status</th><th>Created</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var a in Model.Items)
+            {
+                <tr>
+                    <td><a asp-page="/Game" asp-route-id="@a.GameId">@a.Game!.Name</a></td>
+                    <td>@a.Target.ToString("0.00")</td>
+                    <td>
+                        @if (a.Active)
+                        {
+                            <span class="badge bg-primary">active</span>
+                        }
+                        else if (a.FiredAt != null)
+                        {
+                            <span class="badge bg-success">fired @a.FiredAt.Value.ToString("yyyy-MM-dd HH:mm")</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary">paused</span>
+                        }
+                    </td>
+                    <td>@a.CreatedAt.ToString("yyyy-MM-dd")</td>
+                    <td class="d-flex gap-2">
+                        <form method="post" asp-page-handler="Toggle" asp-route-id="@a.Id">
+                            <button class="btn btn-sm btn-outline-secondary">@(a.Active ? "Pause" : "Activate")</button>
+                        </form>
+                        <form method="post" asp-page-handler="Delete" asp-route-id="@a.Id">
+                            <button class="btn btn-sm btn-outline-danger">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

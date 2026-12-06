@@ -1,0 +1,11 @@
+@page
+@model ErrorModel
+@{
+    ViewData["Title"] = "Error";
+}
+
+<h1 class="text-danger">Something went wrong.</h1>
+@if (!string.IsNullOrEmpty(Model.RequestId))
+{
+    <p>Request ID: <code>@Model.RequestId</code></p>
+}
