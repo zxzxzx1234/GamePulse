@@ -1,4 +1,4 @@
-using GamePulse.Web.Data;
+using GamePulse.Core;
 using Microsoft.EntityFrameworkCore;
 
 namespace GamePulse.Web.Services;
@@ -37,7 +37,8 @@ public class CollectorJob : BackgroundService
             var steam = scope.ServiceProvider.GetRequiredService<SteamClient>();
             var ts = DateTime.UtcNow;
             ts = new DateTime(ts.Year, ts.Month, ts.Day, ts.Hour, ts.Minute, 0, DateTimeKind.Utc);
-            var games = await db.Games.Where(g => g.Active).ToListAsync(ct);
+            var done = await db.PricePoints.Where(p => p.Ts == ts).Select(p => p.GameId).ToListAsync(ct);
+            var games = await db.Games.Where(g => g.Active && !done.Contains(g.Id)).ToListAsync(ct);
             var n = 0;
             foreach (var g in games)
             {

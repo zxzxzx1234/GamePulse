@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace GamePulse.Web.Data;
+namespace GamePulse.Core;
 
 public class Game
 {
@@ -65,4 +65,14 @@ public class Notification
     public string Message { get; set; } = "";
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public bool Read { get; set; }
+}
+
+public class IngestedBlob
+{
+    public int Id { get; set; }
+    [MaxLength(300)]
+    public string BlobName { get; set; } = "";
+    public DateTime SnapshotTs { get; set; }
+    public DateTime IngestedAt { get; set; } = DateTime.UtcNow;
+    public int Rows { get; set; }
 }

@@ -1,4 +1,4 @@
-using GamePulse.Web.Data;
+using GamePulse.Core;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 

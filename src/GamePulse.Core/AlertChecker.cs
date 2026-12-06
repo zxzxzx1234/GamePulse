@@ -1,7 +1,6 @@
-using GamePulse.Web.Data;
 using Microsoft.EntityFrameworkCore;
 
-namespace GamePulse.Web.Services;
+namespace GamePulse.Core;
 
 public class AlertChecker
 {

@@ -1,4 +1,4 @@
-using GamePulse.Web.Data;
+using GamePulse.Core;
 using GamePulse.Web.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -11,12 +11,14 @@ public class AdminModel : PageModel
     private readonly AppDb db;
     private readonly SteamClient steam;
     private readonly CollectorJob collector;
+    private readonly GamesConfig gamesCfg;
 
-    public AdminModel(AppDb db, SteamClient steam, CollectorJob collector)
+    public AdminModel(AppDb db, SteamClient steam, CollectorJob collector, GamesConfig gamesCfg)
     {
         this.db = db;
         this.steam = steam;
         this.collector = collector;
+        this.gamesCfg = gamesCfg;
     }
 
     public List<Row> Rows { get; set; } = new();
@@ -49,7 +51,7 @@ public class AdminModel : PageModel
         if (name == null) { Msg = $"AppId {NewAppId} was not found on Steam."; return RedirectToPage(); }
         db.Games.Add(new Game { AppId = NewAppId, Name = name });
         await db.SaveChangesAsync();
-        Msg = $"Added {name}.";
+        Msg = $"Added {name}." + await SaveConfig();
         return RedirectToPage();
     }
 
@@ -59,6 +61,7 @@ public class AdminModel : PageModel
         if (g == null) return NotFound();
         g.Active = !g.Active;
         await db.SaveChangesAsync();
+        Msg = $"{g.Name} is now {(g.Active ? "active" : "paused")}." + await SaveConfig();
         return RedirectToPage();
     }
 
@@ -67,5 +70,18 @@ public class AdminModel : PageModel
         var n = await collector.Collect(HttpContext.RequestAborted);
         Msg = n > 0 ? $"Collected {n} games." : "A collection is already running or nothing was collected.";
         return RedirectToPage();
+    }
+
+    private async Task<string> SaveConfig()
+    {
+        try
+        {
+            await gamesCfg.Save(db);
+            return "";
+        }
+        catch (Exception)
+        {
+            return " Warning: games.json in Blob Storage could not be updated.";
+        }
     }
 }

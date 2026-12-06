@@ -1,6 +1,7 @@
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
 
-namespace GamePulse.Web.Services;
+namespace GamePulse.Core;
 
 public record SteamPrice(decimal Price, decimal BasePrice, int Discount, string? Currency);
 

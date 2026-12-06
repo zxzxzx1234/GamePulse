@@ -1,4 +1,4 @@
-using GamePulse.Web.Data;
+using GamePulse.Core;
 using GamePulse.Web.Services;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
@@ -36,6 +36,8 @@ builder.Services.AddRazorPages(o =>
 builder.Services.AddDbContext<AppDb>(o => o.UseSqlServer(builder.Configuration.GetConnectionString("Db")));
 builder.Services.AddHttpClient<SteamClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
 builder.Services.AddScoped<AlertChecker>();
+builder.Services.AddSingleton(GamesConfig.CreateBlobClient(builder.Configuration));
+builder.Services.AddSingleton<GamesConfig>();
 builder.Services.AddSingleton<CollectorJob>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<CollectorJob>());
 
@@ -44,8 +46,16 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDb>();
-    db.Database.EnsureCreated();
-    AppDb.Seed(db);
+    if (app.Environment.IsDevelopment()) await db.Database.MigrateAsync();
+    try
+    {
+        var n = await scope.ServiceProvider.GetRequiredService<GamesConfig>().ImportIfEmpty(db);
+        if (n > 0) app.Logger.LogInformation("Imported {Count} games from games.json", n);
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "Could not import games.json");
+    }
 }
 
 if (!app.Environment.IsDevelopment())
