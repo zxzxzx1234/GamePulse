@@ -16,6 +16,8 @@ public class GameModel : PageModel
     public List<PricePoint> Points { get; set; } = new();
     public PricePoint? Last { get; set; }
     public decimal? AllTimeLow { get; set; }
+    public decimal? Low30 { get; set; }
+    public bool BestPrice => Last?.Price > 0 && Last.Price <= AllTimeLow && (Last.Discount > 0 || Last.Price < Last.BasePrice);
     public bool InWishlist { get; set; }
     public List<Alert> MyAlerts { get; set; } = new();
 
@@ -30,6 +32,8 @@ public class GameModel : PageModel
         Points = await db.PricePoints.Where(p => p.GameId == id).OrderBy(p => p.Ts).ToListAsync();
         Last = Points.LastOrDefault();
         AllTimeLow = Points.Where(p => p.Price != null).Min(p => p.Price);
+        var since = DateTime.UtcNow.AddDays(-30);
+        Low30 = Points.Where(p => p.Price != null && p.Ts >= since).Min(p => p.Price);
         if (User.Identity?.IsAuthenticated == true)
         {
             var uid = User.GetObjectId();

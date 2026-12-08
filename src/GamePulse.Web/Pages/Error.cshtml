@@ -1,11 +1,19 @@
 @page
 @model ErrorModel
 @{
-    ViewData["Title"] = "Error";
+    var (title, text) = Model.Code switch
+    {
+        404 => ("Not found", "This page or item does not exist, or it does not belong to you."),
+        403 => ("Access denied", "You do not have permission to open this page."),
+        _ => ("Something went wrong", "An unexpected error happened. Please try again in a moment.")
+    };
+    ViewData["Title"] = title;
 }
 
-<h1 class="text-danger">Something went wrong.</h1>
-@if (!string.IsNullOrEmpty(Model.RequestId))
+<h1 class="@(Model.Code >= 500 ? "text-danger" : "")">@title</h1>
+<p>@text</p>
+<a asp-page="/Index" class="btn btn-primary">Back to catalog</a>
+@if (Model.Code >= 500 && !string.IsNullOrEmpty(Model.RequestId))
 {
-    <p>Request ID: <code>@Model.RequestId</code></p>
+    <p class="small text-muted mt-3">Request ID: <code>@Model.RequestId</code></p>
 }

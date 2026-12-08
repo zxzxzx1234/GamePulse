@@ -1,3 +1,13 @@
+@using Microsoft.Identity.Web
+@inject AppDb Db
+@{
+    var unread = 0;
+    if (User.Identity?.IsAuthenticated == true)
+    {
+        var uid = User.GetObjectId();
+        unread = Db.Notifications.Count(n => n.UserId == uid && !n.Read);
+    }
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -21,7 +31,15 @@
                     {
                         <li class="nav-item"><a class="nav-link" asp-page="/Wishlist">Wishlist</a></li>
                         <li class="nav-item"><a class="nav-link" asp-page="/Alerts">Alerts</a></li>
-                        <li class="nav-item"><a class="nav-link" asp-page="/Notifications">Notifications</a></li>
+                        <li class="nav-item">
+                            <a class="nav-link" asp-page="/Notifications">
+                                Notifications
+                                @if (unread > 0)
+                                {
+                                    <span class="badge rounded-pill bg-danger">@unread</span>
+                                }
+                            </a>
+                        </li>
                         @if (User.IsInRole("Admin"))
                         {
                             <li class="nav-item"><a class="nav-link" asp-page="/Admin">Admin</a></li>

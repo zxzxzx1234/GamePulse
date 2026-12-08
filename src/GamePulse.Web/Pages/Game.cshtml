@@ -14,9 +14,21 @@
     </div>
     <div class="col-md-7">
         <h1>@Model.Game.Name</h1>
-        <p class="fs-4 mb-1"><partial name="_Price" model="Model.Last" /></p>
+        <p class="fs-4 mb-1">
+            <partial name="_Price" model="Model.Last" />
+            @if (Model.Last?.Discount > 0)
+            {
+                <span class="badge bg-success fs-6 align-middle">-@Model.Last.Discount%</span>
+            }
+            @if (Model.BestPrice)
+            {
+                <span class="badge bg-warning text-dark fs-6 align-middle">Best price so far</span>
+            }
+        </p>
         <p class="mb-1">All-time low: @(Model.AllTimeLow?.ToString("0.00") ?? "-") @Model.Last?.Currency</p>
-        <p class="mb-3">Players now: @(Model.Last?.Players?.ToString("N0") ?? "-")</p>
+        <p class="mb-1">30-day low: @(Model.Low30?.ToString("0.00") ?? "-") @Model.Last?.Currency</p>
+        <p class="mb-1">Players now: @(Model.Last?.Players?.ToString("N0") ?? "-")</p>
+        <p class="mb-3 small text-muted">Last update: @(Model.Last?.Ts.ToString("yyyy-MM-dd HH:mm") ?? "-") UTC</p>
         <a href="https://store.steampowered.com/app/@Model.Game.AppId" target="_blank" rel="noopener">Steam store page</a>
 
         @if (User.Identity?.IsAuthenticated == true)
@@ -66,7 +78,7 @@ else
         <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
         <script>
             const labels = @Html.Raw(JsonSerializer.Serialize(labels));
-            const opts = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } };
+            const opts = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { maxTicksLimit: 8, maxRotation: 0 } } } };
             new Chart(document.getElementById('priceChart'), {
                 type: 'line',
                 data: { labels, datasets: [{ data: @Html.Raw(JsonSerializer.Serialize(prices)), stepped: true, borderColor: '#0d6efd', pointRadius: 0 }] },
