@@ -430,6 +430,7 @@ FodyWeavers.xsd
 # GamePulse
 PLAN.md
 CLAUDE.md
+.azure/
 
 # Terraform
 **/.terraform/*
