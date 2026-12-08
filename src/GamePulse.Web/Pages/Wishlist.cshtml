@@ -1,0 +1,37 @@
+@page
+@model WishlistModel
+@{
+    ViewData["Title"] = "Wishlist";
+}
+
+<h1 class="mb-3">My wishlist</h1>
+
+@if (Model.Rows.Count == 0)
+{
+    <p class="text-muted">Your wishlist is empty. Add games from the <a asp-page="/Index">catalog</a>.</p>
+}
+else
+{
+    <div class="table-responsive">
+    <table class="table align-middle">
+        <thead>
+            <tr><th>Game</th><th>Price</th><th>Added</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var r in Model.Rows)
+            {
+                <tr>
+                    <td><a asp-page="/Game" asp-route-id="@r.Item.GameId">@r.Item.Game!.Name</a></td>
+                    <td><partial name="_Price" model="r.Last" /></td>
+                    <td>@r.Item.AddedAt.ToString("yyyy-MM-dd")</td>
+                    <td>
+                        <form method="post" asp-page-handler="Remove" asp-route-id="@r.Item.Id">
+                            <button class="btn btn-sm btn-outline-danger">Remove</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    </div>
+}

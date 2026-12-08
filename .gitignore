@@ -426,3 +426,35 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# GamePulse
+PLAN.md
+CLAUDE.md
+.azure/
+
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+*.tfplan
+
+# Azure Functions
+local.settings.json
+appsettings.local.json
+__blobstorage__/
+__queuestorage__/
+__azurite_db_*.json
+
+# User secrets
+secrets.json
