@@ -1,5 +1,5 @@
+using Azure.Messaging.ServiceBus;
 using GamePulse.Core;
-using GamePulse.Web.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -10,19 +10,22 @@ public class AdminModel : PageModel
 {
     private readonly AppDb db;
     private readonly SteamClient steam;
-    private readonly CollectorJob collector;
     private readonly GamesConfig gamesCfg;
+    private readonly ServiceBusClient sb;
+    private readonly ILogger<AdminModel> log;
 
-    public AdminModel(AppDb db, SteamClient steam, CollectorJob collector, GamesConfig gamesCfg)
+    public AdminModel(AppDb db, SteamClient steam, GamesConfig gamesCfg, ServiceBusClient sb, ILogger<AdminModel> log)
     {
         this.db = db;
         this.steam = steam;
-        this.collector = collector;
         this.gamesCfg = gamesCfg;
+        this.sb = sb;
+        this.log = log;
     }
 
     public List<Row> Rows { get; set; } = new();
-    public DateTime? LastRun => collector.LastRun;
+    public DateTime? LastIngest { get; set; }
+    public int BlobCount { get; set; }
     public int PointCount { get; set; }
 
     [TempData]
@@ -39,6 +42,8 @@ public class AdminModel : PageModel
             .Select(g => new Row(g, g.Points.Max(p => (DateTime?)p.Ts), g.Points.Count()))
             .ToListAsync();
         PointCount = await db.PricePoints.CountAsync();
+        BlobCount = await db.IngestedBlobs.CountAsync();
+        LastIngest = await db.IngestedBlobs.MaxAsync(b => (DateTime?)b.IngestedAt);
     }
 
     public async Task<IActionResult> OnPostAddAsync()
@@ -67,8 +72,17 @@ public class AdminModel : PageModel
 
     public async Task<IActionResult> OnPostCollectAsync()
     {
-        var n = await collector.Collect(HttpContext.RequestAborted);
-        Msg = n > 0 ? $"Collected {n} games." : "A collection is already running or nothing was collected.";
+        try
+        {
+            await using var sender = sb.CreateSender("collect-requests");
+            await sender.SendMessageAsync(new ServiceBusMessage("{\"source\":\"admin\"}") { ContentType = "application/json" });
+            Msg = "Collection queued. New prices show up here in about a minute.";
+        }
+        catch (Exception ex)
+        {
+            log.LogError(ex, "Could not send to collect-requests");
+            Msg = "Could not queue the collection, Service Bus is not reachable.";
+        }
         return RedirectToPage();
     }
 
@@ -79,8 +93,9 @@ public class AdminModel : PageModel
             await gamesCfg.Save(db);
             return "";
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            log.LogError(ex, "Could not write games.json");
             return " Warning: games.json in Blob Storage could not be updated.";
         }
     }

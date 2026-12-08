@@ -1,5 +1,6 @@
+using Azure.Identity;
+using Azure.Messaging.ServiceBus;
 using GamePulse.Core;
-using GamePulse.Web.Services;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
@@ -35,11 +36,9 @@ builder.Services.AddRazorPages(o =>
 
 builder.Services.AddDbContext<AppDb>(o => o.UseSqlServer(builder.Configuration.GetConnectionString("Db")));
 builder.Services.AddHttpClient<SteamClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
-builder.Services.AddScoped<AlertChecker>();
 builder.Services.AddSingleton(GamesConfig.CreateBlobClient(builder.Configuration));
 builder.Services.AddSingleton<GamesConfig>();
-builder.Services.AddSingleton<CollectorJob>();
-builder.Services.AddHostedService(sp => sp.GetRequiredService<CollectorJob>());
+builder.Services.AddSingleton(new ServiceBusClient(builder.Configuration["ServiceBus:fullyQualifiedNamespace"], new DefaultAzureCredential()));
 
 var app = builder.Build();
 

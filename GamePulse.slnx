@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/GamePulse.Collector/GamePulse.Collector.csproj" />
     <Project Path="src/GamePulse.Core/GamePulse.Core.csproj" />
+    <Project Path="src/GamePulse.Processor/GamePulse.Processor.csproj" />
     <Project Path="src/GamePulse.Web/GamePulse.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
