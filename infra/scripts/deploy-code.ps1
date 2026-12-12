@@ -1,26 +1,37 @@
+param(
+    [ValidateSet("collector", "processor", "web")]
+    [string[]]$Apps = @("collector", "processor", "web"),
+    [switch]$Force
+)
+
 . "$PSScriptRoot\common.ps1"
-Add-Type -AssemblyName System.IO.Compression
-Add-Type -AssemblyName System.IO.Compression.FileSystem
+Assert-MainBranch -Force:$Force
 
-$out = Join-Path $env:TEMP "gamepulse-collector"
-$zip = "$out.zip"
-if (Test-Path $out) { Remove-Item $out -Recurse -Force }
-if (Test-Path $zip) { Remove-Item $zip -Force }
-
-dotnet publish "$Root\src\GamePulse.Collector" -c Release -o $out
-Assert-Ok "dotnet publish collector"
-$archive = [System.IO.Compression.ZipFile]::Open($zip, "Create")
-try {
-    foreach ($f in Get-ChildItem $out -Recurse -File -Force) {
-        $rel = $f.FullName.Substring($out.Length + 1).Replace("\", "/")
-        [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $f.FullName, $rel)
-    }
-}
-finally {
-    $archive.Dispose()
+if ($Apps -contains "collector") {
+    $zip = New-DeployZip "GamePulse.Collector" "collector"
+    Write-Host "Deploying collector to $CollectorName"
+    az functionapp deployment source config-zip -g $CoreRg -n $CollectorName --src $zip -o none
+    Assert-Ok "Collector deploy"
 }
 
-Write-Host "Deploying collector to $CollectorName"
-az functionapp deployment source config-zip -g $CoreRg -n $CollectorName --src $zip -o none
-Assert-Ok "Collector deploy"
-Write-Host "Collector deployed"
+$appUp = (az group exists -n $AppRg) -eq "true"
+if (-not $appUp -and ($Apps -contains "processor" -or $Apps -contains "web")) {
+    Write-Host "$AppRg does not exist, skipping processor and web (run up.ps1 first)"
+    exit 0
+}
+
+if ($Apps -contains "processor") {
+    $zip = New-DeployZip "GamePulse.Processor" "processor"
+    Write-Host "Deploying processor to $ProcessorName"
+    az functionapp deployment source config-zip -g $AppRg -n $ProcessorName --src $zip -o none
+    Assert-Ok "Processor deploy"
+}
+
+if ($Apps -contains "web") {
+    $zip = New-DeployZip "GamePulse.Web" "web"
+    Write-Host "Deploying web app to $WebName"
+    az webapp deploy -g $AppRg -n $WebName --src-path $zip --type zip -o none
+    Assert-Ok "Web deploy"
+}
+
+Write-Host "Deployed: $($Apps -join ', ')"

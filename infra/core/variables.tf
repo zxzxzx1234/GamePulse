@@ -13,3 +13,8 @@ variable "suffix" {
 variable "user_object_id" {
   type = string
 }
+
+variable "github_repo" {
+  type    = string
+  default = "zxzxzx1234/GamePulse"
+}

@@ -9,17 +9,13 @@ try {
     Assert-Ok "terraform init"
     terraform apply -input=false -var "subscription_id=$SubId" -var "location=$Location" -var "suffix=$Suffix" -var "user_object_id=$me"
     Assert-Ok "terraform apply"
+    $githubClientId = terraform output -raw github_client_id
 }
 finally {
     Pop-Location
 }
 
-$hasKeySetting = az functionapp config appsettings list -g $CoreRg -n $CollectorName --query "length([?name=='AzureWebJobsStorage'])" -o tsv
-if ($hasKeySetting -ne "0") {
-    az functionapp config appsettings delete -g $CoreRg -n $CollectorName --setting-names AzureWebJobsStorage -o none
-    Assert-Ok "Remove key-based AzureWebJobsStorage"
-    Write-Host "Removed key-based AzureWebJobsStorage, the collector uses AzureWebJobsStorage__accountName"
-}
+Remove-KeyStorageSetting $CoreRg $CollectorName
 
 $exists = az storage blob exists --account-name $StorageName -c config -n games.json --auth-mode login --query exists -o tsv
 Assert-Ok "Check games.json"
@@ -31,3 +27,9 @@ if ($exists -ne "true") {
 else {
     Write-Host "config/games.json already exists, left unchanged"
 }
+
+Write-Host ""
+Write-Host "GitHub environment 'production' variables:"
+Write-Host "  AZURE_CLIENT_ID       = $githubClientId"
+Write-Host "  AZURE_TENANT_ID       = $(az account show --query tenantId -o tsv)"
+Write-Host "  AZURE_SUBSCRIPTION_ID = $SubId"
