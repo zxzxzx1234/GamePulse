@@ -31,21 +31,18 @@ builder.Services.Configure<CookieAuthenticationOptions>(CookieAuthenticationDefa
     };
 });
 
-builder.Services.AddAuthorization(o =>
-{
-    o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
-    o.AddPolicy("Admin", p => p.RequireRole("Admin"));
-});
+builder.Services.AddAuthorization(o => o.AddPolicy("Admin", p => p.RequireRole("Admin")));
 
 builder.Services.AddRazorPages(o =>
 {
+    o.Conventions.AuthorizeFolder("/");
     o.Conventions.AllowAnonymousToPage("/Index");
     o.Conventions.AllowAnonymousToPage("/Game");
     o.Conventions.AllowAnonymousToPage("/Error");
     o.Conventions.AuthorizePage("/Admin", "Admin");
 }).AddMicrosoftIdentityUI();
 
-builder.Services.AddDbContext<AppDb>(o => o.UseSqlServer(builder.Configuration.GetConnectionString("Db")));
+builder.Services.AddDbContext<AppDb>(o => o.UseSqlServer(builder.Configuration.GetConnectionString("Db"), sql => sql.EnableRetryOnFailure()));
 builder.Services.AddHttpClient<SteamClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
 builder.Services.AddSingleton(GamesConfig.CreateBlobClient(builder.Configuration));
 builder.Services.AddSingleton<GamesConfig>();
@@ -59,12 +56,12 @@ using (var scope = app.Services.CreateScope())
     if (app.Environment.IsDevelopment()) await db.Database.MigrateAsync();
     try
     {
-        var n = await scope.ServiceProvider.GetRequiredService<GamesConfig>().ImportIfEmpty(db);
-        if (n > 0) app.Logger.LogInformation("Imported {Count} games from games.json", n);
+        var n = await scope.ServiceProvider.GetRequiredService<GamesConfig>().Sync(db);
+        if (n > 0) app.Logger.LogInformation("Synced {Count} games from games.json", n);
     }
     catch (Exception ex)
     {
-        app.Logger.LogError(ex, "Could not import games.json");
+        app.Logger.LogError(ex, "Could not sync games.json");
     }
 }
 
