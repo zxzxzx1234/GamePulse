@@ -27,8 +27,8 @@ public class ProcessFunctions
     [Function("IngestFn")]
     public async Task IngestFn([ServiceBusTrigger("snapshots", Connection = "ServiceBus")] string msg, CancellationToken ct)
     {
-        var imported = await gamesCfg.ImportIfEmpty(db, ct);
-        if (imported > 0) log.LogInformation("Imported {Count} games from games.json", imported);
+        var synced = await gamesCfg.Sync(db, ct);
+        if (synced > 0) log.LogInformation("Synced {Count} games from games.json", synced);
         var rows = await ingestor.Run(ct);
         if (rows > 0) await sender.SendMessageAsync(new ServiceBusMessage("{}") { ContentType = "application/json" }, ct);
     }

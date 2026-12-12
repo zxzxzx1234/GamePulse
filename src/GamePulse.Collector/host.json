@@ -3,7 +3,10 @@
   "logging": {
     "logLevel": {
       "default": "Information",
-      "System.Net.Http.HttpClient": "Warning"
+      "System.Net.Http.HttpClient": "Warning",
+      "Azure.Core": "Warning",
+      "Azure.Identity": "Warning",
+      "Azure.Messaging.ServiceBus": "Warning"
     }
   },
   "extensions": {

@@ -66,24 +66,50 @@ public class GamesConfig
         }
     }
 
-    public async Task<int> ImportIfEmpty(AppDb db, CancellationToken ct = default)
+    public async Task<int> Sync(AppDb db, CancellationToken ct = default)
     {
-        if (await db.Games.AnyAsync(ct)) return 0;
         var games = await Read(ct);
         if (games == null)
         {
+            if (await db.Games.AnyAsync(ct)) return 0;
             games = Defaults.ToList();
             await Write(games, ct);
         }
-        foreach (var g in games.DistinctBy(g => g.AppId))
-            db.Games.Add(new Game { AppId = g.AppId, Name = g.Name, Active = g.Active });
-        await db.SaveChangesAsync(ct);
-        return games.Count;
+        return await Merge(db, games, ct);
+    }
+
+    public static async Task<int> Merge(AppDb db, IEnumerable<GameEntry> games, CancellationToken ct = default)
+    {
+        var known = await db.Games.ToDictionaryAsync(g => g.AppId, ct);
+        var n = 0;
+        foreach (var e in games.DistinctBy(g => g.AppId))
+        {
+            if (known.TryGetValue(e.AppId, out var g))
+            {
+                if (g.Active == e.Active) continue;
+                g.Active = e.Active;
+            }
+            else
+            {
+                db.Games.Add(new Game { AppId = e.AppId, Name = e.Name, Active = e.Active });
+            }
+            n++;
+        }
+        if (n > 0) await db.SaveChangesAsync(ct);
+        return n;
     }
 
     public async Task Save(AppDb db, CancellationToken ct = default)
     {
-        var games = await db.Games.Select(g => new GameEntry(g.AppId, g.Name, g.Active)).ToListAsync(ct);
-        await Write(games, ct);
+        var mine = await db.Games.Select(g => new GameEntry(g.AppId, g.Name, g.Active)).ToListAsync(ct);
+        await Write(Union(mine, await Read(ct) ?? new()), ct);
+    }
+
+    public static List<GameEntry> Union(IEnumerable<GameEntry> mine, IEnumerable<GameEntry> cur)
+    {
+        var res = mine.DistinctBy(g => g.AppId).ToList();
+        var ids = res.Select(g => g.AppId).ToHashSet();
+        res.AddRange(cur.Where(g => ids.Add(g.AppId)));
+        return res;
     }
 }

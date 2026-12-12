@@ -1,6 +1,7 @@
 $ErrorActionPreference = "Stop"
 $Root = Resolve-Path "$PSScriptRoot\..\.."
 $env:AZURE_CONFIG_DIR = Join-Path $Root ".azure"
+$env:AZURE_TOKEN_CREDENTIALS = "AzureCliCredential"
 
 az account show -o none
 if ($LASTEXITCODE -ne 0) { throw "Not signed in to Azure. Run: az login --tenant <tenant id>" }

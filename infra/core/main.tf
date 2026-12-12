@@ -153,7 +153,7 @@ locals {
 
   collector_roles = {
     raw          = { role = "Storage Blob Data Contributor", scope = azurerm_storage_container.raw.id }
-    config       = { role = "Storage Blob Data Reader", scope = azurerm_storage_container.config.id }
+    config       = { role = "Storage Blob Data Contributor", scope = azurerm_storage_container.config.id }
     hosts        = { role = "Storage Blob Data Owner", scope = azurerm_storage_container.func["azure-webjobs-hosts"].id }
     secrets      = { role = "Storage Blob Data Owner", scope = azurerm_storage_container.func["azure-webjobs-secrets"].id }
     deploy       = { role = "Storage Blob Data Owner", scope = azurerm_storage_container.func["deploy-collector"].id }
