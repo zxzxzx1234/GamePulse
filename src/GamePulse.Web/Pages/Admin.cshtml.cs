@@ -27,6 +27,8 @@ public class AdminModel : PageModel
     public DateTime? LastIngest { get; set; }
     public int BlobCount { get; set; }
     public int PointCount { get; set; }
+    public DateTime? LatestPoint => Rows.Max(r => r.LastTs);
+    public double? AgeMinutes => LatestPoint == null ? null : (DateTime.UtcNow - LatestPoint.Value).TotalMinutes;
 
     [TempData]
     public string? Msg { get; set; }
@@ -70,13 +72,16 @@ public class AdminModel : PageModel
         return RedirectToPage();
     }
 
-    public async Task<IActionResult> OnPostCollectAsync()
+    public async Task<IActionResult> OnPostCollectAsync(bool discover)
     {
         try
         {
             await using var sender = sb.CreateSender("collect-requests");
-            await sender.SendMessageAsync(new ServiceBusMessage("{\"source\":\"admin\"}") { ContentType = "application/json" });
-            Msg = "Collection queued. New prices show up here in about a minute.";
+            var body = discover ? "{\"source\":\"admin\",\"discover\":true}" : "{\"source\":\"admin\"}";
+            await sender.SendMessageAsync(new ServiceBusMessage(body) { ContentType = "application/json" });
+            Msg = discover
+                ? "Discovery queued. New top games and their prices show up here in a few minutes."
+                : "Collection queued. New prices show up here in about a minute.";
         }
         catch (Exception ex)
         {

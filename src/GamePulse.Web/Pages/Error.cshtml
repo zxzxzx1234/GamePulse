@@ -1,19 +1,22 @@
 @page
 @model ErrorModel
 @{
-    var (title, text) = Model.Code switch
+    var (title, text, icon) = Model.Code switch
     {
-        404 => ("Not found", "This page or item does not exist, or it does not belong to you."),
-        403 => ("Access denied", "You do not have permission to open this page."),
-        _ => ("Something went wrong", "An unexpected error happened. Please try again in a moment.")
+        404 => ("Page not found", "This page or item does not exist, or it does not belong to your account.", "bi-compass"),
+        403 => ("Access denied", "Your account does not have permission to open this page.", "bi-shield-lock"),
+        _ => ("Something went wrong", "An unexpected error happened on our side. Please try again in a moment.", "bi-exclamation-octagon")
     };
     ViewData["Title"] = title;
 }
 
-<h1 class="@(Model.Code >= 500 ? "text-danger" : "")">@title</h1>
-<p>@text</p>
-<a asp-page="/Index" class="btn btn-primary">Back to catalog</a>
-@if (Model.Code >= 500 && !string.IsNullOrEmpty(Model.RequestId))
-{
-    <p class="small text-muted mt-3">Request ID: <code>@Model.RequestId</code></p>
-}
+<div class="text-center py-5">
+    <div class="gp-error-code">@Model.Code</div>
+    <h1 class="fw-bold mt-2"><i class="bi @icon me-2 text-muted"></i>@title</h1>
+    <p class="text-muted mx-auto" style="max-width:460px">@text</p>
+    <a asp-page="/Index" class="btn btn-primary mt-2"><i class="bi bi-graph-up me-2"></i>Back to market</a>
+    @if (Model.Code >= 500 && !string.IsNullOrEmpty(Model.RequestId))
+    {
+        <p class="small text-muted mt-4">Request ID: <code>@Model.RequestId</code></p>
+    }
+</div>

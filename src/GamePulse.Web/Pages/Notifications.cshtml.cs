@@ -14,10 +14,13 @@ public class NotificationsModel : PageModel
 
     public List<Notification> Items { get; set; } = new();
 
+    [TempData]
+    public string? Msg { get; set; }
+
     public async Task OnGetAsync()
     {
         var uid = User.GetObjectId();
-        Items = await db.Notifications.Where(n => n.UserId == uid)
+        Items = await db.Notifications.Where(n => n.UserId == uid).Include(n => n.Game)
             .OrderBy(n => n.Read).ThenByDescending(n => n.CreatedAt).Take(100).ToListAsync();
     }
 
@@ -34,7 +37,8 @@ public class NotificationsModel : PageModel
     public async Task<IActionResult> OnPostReadAllAsync()
     {
         var uid = User.GetObjectId();
-        await db.Notifications.Where(x => x.UserId == uid && !x.Read).ExecuteUpdateAsync(s => s.SetProperty(x => x.Read, true));
+        var n = await db.Notifications.Where(x => x.UserId == uid && !x.Read).ExecuteUpdateAsync(s => s.SetProperty(x => x.Read, true));
+        Msg = n > 0 ? $"{n} notifications marked as read." : null;
         return RedirectToPage();
     }
 }

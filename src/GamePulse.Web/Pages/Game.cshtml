@@ -3,92 +3,300 @@
 @using System.Text.Json
 @{
     ViewData["Title"] = Model.Game.Name;
-    var labels = Model.Points.Select(p => p.Ts.ToString("yyyy-MM-dd HH:mm"));
-    var prices = Model.Points.Select(p => p.Price);
-    var players = Model.Points.Select(p => p.Players);
+    var cover = $"https://cdn.cloudflare.steamstatic.com/steam/apps/{Model.Game.AppId}/header.jpg";
+    var cur = Model.Last?.Currency ?? "";
+    var priceData = Model.Points.Where(p => p.Price != null).Select(p => new { x = p.Ts.ToString("o"), y = p.Price });
+    var playerData = Model.Points.Where(p => p.Players != null).Select(p => new { x = p.Ts.ToString("o"), y = p.Players });
+    var signedIn = User.Identity?.IsAuthenticated == true;
 }
 
-<div class="row mb-4">
-    <div class="col-md-5">
-        <img class="img-fluid rounded" src="https://cdn.cloudflare.steamstatic.com/steam/apps/@Model.Game.AppId/header.jpg" alt="" />
-    </div>
-    <div class="col-md-7">
-        <h1>@Model.Game.Name</h1>
-        <p class="fs-4 mb-1">
-            <partial name="_Price" model="Model.Last" />
-            @if (Model.Last?.Discount > 0)
-            {
-                <span class="badge bg-success fs-6 align-middle">-@Model.Last.Discount%</span>
-            }
-            @if (Model.BestPrice)
-            {
-                <span class="badge bg-warning text-dark fs-6 align-middle">Best price so far</span>
-            }
-        </p>
-        <p class="mb-1">All-time low: @(Model.AllTimeLow?.ToString("0.00") ?? "-") @Model.Last?.Currency</p>
-        <p class="mb-1">30-day low: @(Model.Low30?.ToString("0.00") ?? "-") @Model.Last?.Currency</p>
-        <p class="mb-1">Players now: @(Model.Last?.Players?.ToString("N0") ?? "-")</p>
-        <p class="mb-3 small text-muted">Last update: @(Model.Last?.Ts.ToString("yyyy-MM-dd HH:mm") ?? "-") UTC</p>
-        <a href="https://store.steampowered.com/app/@Model.Game.AppId" target="_blank" rel="noopener">Steam store page</a>
+<nav aria-label="breadcrumb" class="mb-3">
+    <a asp-page="/Index" class="text-muted small"><i class="bi bi-arrow-left me-1"></i>Back to market</a>
+</nav>
 
-        @if (User.Identity?.IsAuthenticated == true)
-        {
-            <form method="post" asp-page-handler="Wish" asp-route-id="@Model.Game.Id" class="mt-3">
-                <button class="btn @(Model.InWishlist ? "btn-outline-secondary" : "btn-primary")">
-                    @(Model.InWishlist ? "Remove from wishlist" : "Add to wishlist")
-                </button>
-            </form>
-            <form method="post" asp-page-handler="Alert" asp-route-id="@Model.Game.Id" class="row g-2 mt-2">
-                <div class="col-auto">
-                    <input asp-for="Target" type="number" step="0.01" min="0.01" class="form-control" placeholder="Target price" value="" required />
-                </div>
-                <div class="col-auto">
-                    <button class="btn btn-outline-primary">Set price alert</button>
-                </div>
-            </form>
-            @foreach (var a in Model.MyAlerts)
-            {
-                <div class="small text-muted mt-1">
-                    Alert at @a.Target.ToString("0.00"): @(a.Active ? "active" : a.FiredAt != null ? $"fired {a.FiredAt:yyyy-MM-dd HH:mm}" : "paused")
-                </div>
-            }
-        }
-        else
-        {
-            <p class="mt-3"><a asp-area="MicrosoftIdentity" asp-controller="Account" asp-action="SignIn">Sign in</a> to add it to your wishlist and set alerts.</p>
-        }
+<section class="gp-hero">
+    <div class="gp-hero-clip">
+        <div class="gp-hero-bg" style="background-image:url('@cover')"></div>
+        <div class="gp-hero-shade"></div>
+    </div>
+    <div class="gp-hero-inner">
+        <img src="@cover" alt="@Model.Game.Name cover art" />
+        <div>
+            <div class="d-flex flex-wrap gap-2 mb-2">
+                @if (!Model.Game.Active)
+                {
+                    <span class="gp-pill gp-pill-muted"><i class="bi bi-pause-circle"></i>Tracking paused</span>
+                }
+                @if (Model.BestPrice)
+                {
+                    <span class="gp-pill gp-pill-warning"><i class="bi bi-trophy-fill"></i>Best price so far</span>
+                }
+                <span class="gp-pill gp-pill-accent gp-mono">APP #@Model.Game.AppId</span>
+            </div>
+            <h1 class="mb-3">@Model.Game.Name</h1>
+            <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+                <span class="gp-hero-price"><partial name="_Price" model="Model.Last" /></span>
+                @if (Model.Last?.Discount > 0)
+                {
+                    <span class="gp-discount fs-6">-@Model.Last.Discount%</span>
+                }
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                @if (signedIn)
+                {
+                    <form method="post" asp-page-handler="Wish" asp-route-id="@Model.Game.Id">
+                        @if (Model.InWishlist)
+                        {
+                            <button class="btn btn-ghost"><i class="bi bi-heart-fill text-danger me-2"></i>In your wishlist</button>
+                        }
+                        else
+                        {
+                            <button class="btn btn-primary"><i class="bi bi-heart me-2"></i>Add to wishlist</button>
+                        }
+                    </form>
+                    <a href="#alert" class="btn btn-ghost"><i class="bi bi-bell me-2"></i>Price alert</a>
+                }
+                <a href="https://store.steampowered.com/app/@Model.Game.AppId" target="_blank" rel="noopener" class="btn btn-ghost">
+                    <i class="bi bi-steam me-2"></i>Steam store<i class="bi bi-box-arrow-up-right ms-2 small"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="gp-stats">
+    <div class="gp-card gp-stat gp-stat-gold">
+        <span class="gp-stat-icon"><i class="bi bi-graph-down-arrow"></i></span>
+        <div class="gp-stat-label">All-time low</div>
+        <div class="gp-stat-value">@(Model.AllTimeLow == 0 ? "Free" : Model.AllTimeLow?.ToString("0.00") ?? "-")</div>
+    </div>
+    <div class="gp-card gp-stat gp-stat-up">
+        <span class="gp-stat-icon"><i class="bi bi-calendar3"></i></span>
+        <div class="gp-stat-label">30-day low</div>
+        <div class="gp-stat-value">@(Model.Low30 == 0 ? "Free" : Model.Low30?.ToString("0.00") ?? "-")</div>
+    </div>
+    <div class="gp-card gp-stat gp-stat-pulse">
+        <span class="gp-stat-icon"><i class="bi bi-activity"></i></span>
+        <div class="gp-stat-label">Players now</div>
+        <div class="gp-stat-value">@(Model.Last?.Players?.ToString("N0") ?? "-")</div>
+    </div>
+    <div class="gp-card gp-stat gp-stat-pulse">
+        <span class="gp-stat-icon"><i class="bi bi-lightning-charge"></i></span>
+        <div class="gp-stat-label">Peak tracked</div>
+        <div class="gp-stat-value">@(Model.PeakPlayers?.ToString("N0") ?? "-")</div>
     </div>
 </div>
 
-@if (Model.Points.Count == 0)
-{
-    <p class="text-muted">No data collected yet.</p>
-}
-else
-{
-    <h4>Price</h4>
-    <div class="chart-box mb-4"><canvas id="priceChart"></canvas></div>
-    <h4>Players</h4>
-    <div class="chart-box"><canvas id="playersChart"></canvas></div>
-}
+<div class="row g-4">
+    <div class="col-lg-8">
+        @if (Model.Points.Count == 0)
+        {
+            <div class="gp-card gp-empty">
+                <div class="gp-empty-icon"><i class="bi bi-hourglass-split"></i></div>
+                <h2>No data yet</h2>
+                <p>Price and player history appears after the next hourly collection.</p>
+            </div>
+        }
+        else
+        {
+            <div class="gp-card gp-card-pad mb-4">
+                <div class="gp-chart-head">
+                    <h2><i class="bi bi-currency-euro me-2 text-muted"></i>Price history</h2>
+                    <div class="gp-seg" role="group" aria-label="Time range" data-range-for="all">
+                        <button type="button" data-days="7">7D</button>
+                        <button type="button" data-days="30">30D</button>
+                        <button type="button" data-days="90">90D</button>
+                        <button type="button" data-days="0" class="active">All</button>
+                    </div>
+                </div>
+                <div class="gp-chart-box"><canvas id="priceChart" aria-label="Price history chart" role="img"></canvas></div>
+            </div>
+            <div class="gp-card gp-card-pad">
+                <div class="gp-chart-head">
+                    <h2><i class="bi bi-activity me-2 text-muted"></i>Player pulse</h2>
+                </div>
+                <div class="gp-chart-box"><canvas id="playersChart" aria-label="Players online chart" role="img"></canvas></div>
+            </div>
+        }
+    </div>
+
+    <div class="col-lg-4">
+        <div class="gp-card gp-card-pad" id="alert">
+            <h2 class="h5 fw-bold mb-1"><i class="bi bi-bell me-2"></i>Price alert</h2>
+            <p class="text-muted small mb-3">Get notified in GamePulse when the price drops to your target or below.</p>
+            @if (signedIn)
+            {
+                <form method="post" asp-page-handler="Alert" asp-route-id="@Model.Game.Id">
+                    <label asp-for="Target" class="form-label small fw-semibold">Target price</label>
+                    <div class="input-group mb-3">
+                        <input asp-for="Target" type="number" step="0.01" min="0.01" class="form-control" placeholder="e.g. 19.99" value="" required />
+                        <span class="input-group-text">@(string.IsNullOrEmpty(cur) ? "EUR" : cur)</span>
+                    </div>
+                    <button class="btn btn-primary w-100" data-loading-text="Saving"><i class="bi bi-bell-fill me-2"></i>Set alert</button>
+                </form>
+                @if (Model.MyAlerts.Count > 0)
+                {
+                    <hr class="my-4" />
+                    <div class="small fw-semibold text-muted mb-2">Your alerts for this game</div>
+                    <div class="d-flex flex-column gap-2">
+                        @foreach (var a in Model.MyAlerts)
+                        {
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="fw-semibold">≤ @a.Target.ToString("0.00") @cur</span>
+                                @if (a.Active)
+                                {
+                                    <span class="gp-pill gp-pill-accent"><span class="gp-live"></span>Watching</span>
+                                }
+                                else if (a.FiredAt != null)
+                                {
+                                    <span class="gp-pill gp-pill-success"><i class="bi bi-check2"></i>Fired @a.FiredAt.Value.ToString("MMM d")</span>
+                                }
+                                else
+                                {
+                                    <span class="gp-pill gp-pill-muted">Paused</span>
+                                }
+                            </div>
+                        }
+                    </div>
+                    <a asp-page="/Alerts" class="small d-inline-block mt-3">Manage all alerts <i class="bi bi-arrow-right"></i></a>
+                }
+            }
+            else
+            {
+                <div class="gp-signin-card">
+                    <i class="bi bi-person-lock fs-3 text-muted"></i>
+                    <div>
+                        <div class="fw-semibold">Sign in to set alerts</div>
+                        <a asp-area="MicrosoftIdentity" asp-controller="Account" asp-action="SignIn" class="small">Sign in with Microsoft <i class="bi bi-arrow-right"></i></a>
+                    </div>
+                </div>
+            }
+        </div>
+        <p class="small text-muted mt-3 px-1">
+            <i class="bi bi-clock-history me-1"></i>Last update: @(Model.Last?.Ts.ToString("yyyy-MM-dd HH:mm") ?? "-") UTC
+        </p>
+    </div>
+</div>
 
 @section Scripts {
     @if (Model.Points.Count > 0)
     {
         <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
         <script>
-            const labels = @Html.Raw(JsonSerializer.Serialize(labels));
-            const opts = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { maxTicksLimit: 8, maxRotation: 0 } } } };
-            new Chart(document.getElementById('priceChart'), {
-                type: 'line',
-                data: { labels, datasets: [{ data: @Html.Raw(JsonSerializer.Serialize(prices)), stepped: true, borderColor: '#0d6efd', pointRadius: 0 }] },
-                options: opts
-            });
-            new Chart(document.getElementById('playersChart'), {
-                type: 'line',
-                data: { labels, datasets: [{ data: @Html.Raw(JsonSerializer.Serialize(players)), borderColor: '#198754', pointRadius: 0 }] },
-                options: opts
-            });
+            (function () {
+                const prices = @Html.Raw(JsonSerializer.Serialize(priceData));
+                const players = @Html.Raw(JsonSerializer.Serialize(playerData));
+                const cur = @Html.Raw(JsonSerializer.Serialize(cur));
+                const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+                const charts = [];
+                let days = 0;
+
+                function filter(data) {
+                    const min = days ? Date.now() - days * 86400000 : 0;
+                    const res = [];
+                    let prev = null;
+                    for (const p of data) {
+                        const t = new Date(p.x).getTime();
+                        if (t < min) continue;
+                        if (prev !== null && t - prev > 3 * 3600000) res.push({ x: new Date(prev + 3600000).toISOString(), y: null });
+                        res.push(p);
+                        prev = t;
+                    }
+                    return res;
+                }
+
+                function gradient(ctx, area, color) {
+                    const g = ctx.createLinearGradient(0, area.top, 0, area.bottom);
+                    g.addColorStop(0, color + "55");
+                    g.addColorStop(1, color + "00");
+                    return g;
+                }
+
+                function build(id, data, color, stepped, fmt) {
+                    const el = document.getElementById(id);
+                    const grid = css("--gp-chart-grid");
+                    const muted = css("--gp-muted");
+                    return new Chart(el, {
+                        type: "line",
+                        data: {
+                            datasets: [{
+                                data: filter(data),
+                                spanGaps: false,
+                                borderColor: color,
+                                borderWidth: 2.5,
+                                stepped: stepped ? "before" : false,
+                                tension: stepped ? 0 : 0.3,
+                                pointRadius: c => {
+                                    const d = c.dataset.data, i = c.dataIndex;
+                                    const lone = d[i] && d[i].y !== null && (!d[i - 1] || d[i - 1].y === null) && (!d[i + 1] || d[i + 1].y === null);
+                                    return lone ? 3 : 0;
+                                },
+                                pointBackgroundColor: color,
+                                pointHoverRadius: 5,
+                                pointHoverBackgroundColor: color,
+                                fill: true,
+                                backgroundColor: c => c.chart.chartArea ? gradient(c.chart.ctx, c.chart.chartArea, color) : "transparent"
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            animation: { duration: 500 },
+                            interaction: { mode: "index", intersect: false },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: {
+                                    backgroundColor: css("--gp-surface-3"),
+                                    titleColor: css("--gp-text"),
+                                    bodyColor: css("--gp-text"),
+                                    borderColor: css("--gp-border-strong"),
+                                    borderWidth: 1,
+                                    padding: 10,
+                                    displayColors: false,
+                                    callbacks: { label: c => fmt(c.parsed.y) }
+                                }
+                            },
+                            scales: {
+                                x: {
+                                    type: "time",
+                                    time: { tooltipFormat: "MMM d, HH:mm", displayFormats: { hour: "MMM d HH:mm", day: "MMM d" } },
+                                    grid: { color: grid },
+                                    border: { display: false },
+                                    ticks: { color: muted, maxTicksLimit: 7, maxRotation: 0 }
+                                },
+                                y: {
+                                    suggestedMin: 0,
+                                    afterDataLimits: s => { if (s.min < 0) s.min = 0; if (s.max <= s.min) s.max = s.min + 1; },
+                                    grid: { color: grid },
+                                    border: { display: false },
+                                    ticks: { color: muted, callback: v => fmt(v) }
+                                }
+                            }
+                        }
+                    });
+                }
+
+                function render() {
+                    charts.forEach(c => c.destroy());
+                    charts.length = 0;
+                    Chart.defaults.font.family = css("--gp-font-mono");
+                    Chart.defaults.font.size = 11;
+                    charts.push(build("priceChart", prices, css("--gp-accent"), true, v => v === 0 ? "Free" : v.toFixed(2) + " " + cur));
+                    charts.push(build("playersChart", players, css("--gp-pulse"), false, v => Math.round(v).toLocaleString()));
+                }
+
+                document.querySelectorAll("[data-range-for] button").forEach(b => b.addEventListener("click", () => {
+                    document.querySelectorAll("[data-range-for] button").forEach(x => x.classList.toggle("active", x === b));
+                    days = parseInt(b.dataset.days, 10);
+                    charts[0].data.datasets[0].data = filter(prices);
+                    charts[1].data.datasets[0].data = filter(players);
+                    charts.forEach(c => c.update());
+                }));
+
+                document.addEventListener("gp-theme", () => setTimeout(render, 0));
+                render();
+            })();
         </script>
     }
 }

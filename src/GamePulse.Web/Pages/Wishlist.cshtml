@@ -4,34 +4,53 @@
     ViewData["Title"] = "Wishlist";
 }
 
-<h1 class="mb-3">My wishlist</h1>
+<div class="gp-page-head">
+    <div>
+        <h1>My wishlist</h1>
+        <p>@Model.Rows.Count @(Model.Rows.Count == 1 ? "game" : "games") you are keeping an eye on.</p>
+    </div>
+</div>
 
 @if (Model.Rows.Count == 0)
 {
-    <p class="text-muted">Your wishlist is empty. Add games from the <a asp-page="/Index">catalog</a>.</p>
+    <partial name="_Empty" model="@(("bi-heart", "Your wishlist is empty", "Open any game from the market and add it to your wishlist to follow its price here."))" />
 }
 else
 {
-    <div class="table-responsive">
-    <table class="table align-middle">
-        <thead>
-            <tr><th>Game</th><th>Price</th><th>Added</th><th></th></tr>
-        </thead>
-        <tbody>
-            @foreach (var r in Model.Rows)
-            {
-                <tr>
-                    <td><a asp-page="/Game" asp-route-id="@r.Item.GameId">@r.Item.Game!.Name</a></td>
-                    <td><partial name="_Price" model="r.Last" /></td>
-                    <td>@r.Item.AddedAt.ToString("yyyy-MM-dd")</td>
-                    <td>
-                        <form method="post" asp-page-handler="Remove" asp-route-id="@r.Item.Id">
-                            <button class="btn btn-sm btn-outline-danger">Remove</button>
-                        </form>
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
+    <div class="gp-list">
+        @foreach (var r in Model.Rows)
+        {
+            var g = r.Item.Game!;
+            <div class="gp-row">
+                <a asp-page="/Game" asp-route-id="@r.Item.GameId">
+                    <img class="gp-row-thumb" src="https://cdn.cloudflare.steamstatic.com/steam/apps/@g.AppId/header.jpg" alt="" loading="lazy" />
+                </a>
+                <div class="gp-row-main">
+                    <a class="gp-row-title" asp-page="/Game" asp-route-id="@r.Item.GameId">@g.Name</a>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+                        <partial name="_Price" model="r.Last" />
+                        @if (r.Last?.Discount > 0)
+                        {
+                            <span class="gp-discount">-@r.Last.Discount%</span>
+                        }
+                        @if (r.BestPrice)
+                        {
+                            <span class="gp-pill gp-pill-warning"><i class="bi bi-trophy-fill"></i>Best price</span>
+                        }
+                        @if (r.HasAlert)
+                        {
+                            <span class="gp-pill gp-pill-accent"><i class="bi bi-bell-fill"></i>Alert on</span>
+                        }
+                    </div>
+                    <div class="small text-muted mt-1">Added @r.Item.AddedAt.ToString("MMM d, yyyy")</div>
+                </div>
+                <div class="gp-row-actions">
+                    <a asp-page="/Game" asp-route-id="@r.Item.GameId" asp-fragment="alert" class="btn btn-ghost btn-sm"><i class="bi bi-bell me-1"></i>Alert</a>
+                    <form method="post" asp-page-handler="Remove" asp-route-id="@r.Item.Id">
+                        <button class="btn btn-danger-soft btn-sm" aria-label="Remove @g.Name from wishlist"><i class="bi bi-trash3"></i></button>
+                    </form>
+                </div>
+            </div>
+        }
     </div>
 }

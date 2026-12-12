@@ -2,53 +2,76 @@
 @model AlertsModel
 @{
     ViewData["Title"] = "Alerts";
+    var watching = Model.Items.Count(r => r.Alert.Active);
+    var fired = Model.Items.Count(r => r.Alert.FiredAt != null);
 }
 
-<h1 class="mb-3">My price alerts</h1>
+<div class="gp-page-head">
+    <div>
+        <h1>Price alerts</h1>
+        <p>@watching watching, @fired fired.</p>
+    </div>
+</div>
 
 @if (Model.Items.Count == 0)
 {
-    <p class="text-muted">No alerts yet. Open a game from the <a asp-page="/Index">catalog</a> to set one.</p>
+    <partial name="_Empty" model="@(("bi-bell", "No alerts yet", "Open a game and set a target price. We check every new price and notify you when it drops to your target."))" />
 }
 else
 {
-    <div class="table-responsive">
-    <table class="table align-middle">
-        <thead>
-            <tr><th>Game</th><th>Target</th><th>Status</th><th>Created</th><th></th></tr>
-        </thead>
-        <tbody>
-            @foreach (var a in Model.Items)
-            {
-                <tr>
-                    <td><a asp-page="/Game" asp-route-id="@a.GameId">@a.Game!.Name</a></td>
-                    <td>@a.Target.ToString("0.00")</td>
-                    <td>
+    <div class="gp-list">
+        @foreach (var r in Model.Items)
+        {
+            var a = r.Alert;
+            var g = a.Game!;
+            var cur = r.Last?.Currency ?? "";
+            <div class="gp-row">
+                <a asp-page="/Game" asp-route-id="@a.GameId">
+                    <img class="gp-row-thumb" src="https://cdn.cloudflare.steamstatic.com/steam/apps/@g.AppId/header.jpg" alt="" loading="lazy" />
+                </a>
+                <div class="gp-row-main">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <a class="gp-row-title" asp-page="/Game" asp-route-id="@a.GameId">@g.Name</a>
                         @if (a.Active)
                         {
-                            <span class="badge bg-primary">active</span>
+                            <span class="gp-pill gp-pill-accent"><span class="gp-live"></span>Watching</span>
                         }
                         else if (a.FiredAt != null)
                         {
-                            <span class="badge bg-success">fired @a.FiredAt.Value.ToString("yyyy-MM-dd HH:mm")</span>
+                            <span class="gp-pill gp-pill-success"><i class="bi bi-check2-circle"></i>Fired @a.FiredAt.Value.ToString("MMM d, HH:mm")</span>
                         }
                         else
                         {
-                            <span class="badge bg-secondary">paused</span>
+                            <span class="gp-pill gp-pill-muted"><i class="bi bi-pause-circle"></i>Paused</span>
                         }
-                    </td>
-                    <td>@a.CreatedAt.ToString("yyyy-MM-dd")</td>
-                    <td class="d-flex gap-2">
-                        <form method="post" asp-page-handler="Toggle" asp-route-id="@a.Id">
-                            <button class="btn btn-sm btn-outline-secondary">@(a.Active ? "Pause" : "Activate")</button>
-                        </form>
-                        <form method="post" asp-page-handler="Delete" asp-route-id="@a.Id">
-                            <button class="btn btn-sm btn-outline-danger">Delete</button>
-                        </form>
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
+                    </div>
+                    <div class="d-flex flex-wrap gap-3 mt-2 small">
+                        <span><span class="text-muted">Target</span> <strong>≤ @a.Target.ToString("0.00") @cur</strong></span>
+                        <span><span class="text-muted">Now</span> <partial name="_Price" model="r.Last" /></span>
+                        @if (a.Active && r.Gap > 0)
+                        {
+                            <span class="text-muted">@r.Gap.Value.ToString("0.00") above target</span>
+                        }
+                    </div>
+                </div>
+                <div class="gp-row-actions">
+                    <form method="post" asp-page-handler="Toggle" asp-route-id="@a.Id">
+                        <button class="btn btn-ghost btn-sm">
+                            @if (a.Active)
+                            {
+                                <i class="bi bi-pause-fill me-1"></i><span>Pause</span>
+                            }
+                            else
+                            {
+                                <i class="bi bi-play-fill me-1"></i><span>Watch again</span>
+                            }
+                        </button>
+                    </form>
+                    <form method="post" asp-page-handler="Delete" asp-route-id="@a.Id">
+                        <button class="btn btn-danger-soft btn-sm" aria-label="Delete alert for @g.Name"><i class="bi bi-trash3"></i></button>
+                    </form>
+                </div>
+            </div>
+        }
     </div>
 }

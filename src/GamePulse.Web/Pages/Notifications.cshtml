@@ -2,39 +2,52 @@
 @model NotificationsModel
 @{
     ViewData["Title"] = "Notifications";
+    var unread = Model.Items.Count(n => !n.Read);
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="mb-0">Notifications</h1>
-    @if (Model.Items.Any(n => !n.Read))
+<div class="gp-page-head">
+    <div>
+        <h1>Notifications</h1>
+        <p>@(unread == 0 ? "You are all caught up." : $"{unread} unread")</p>
+    </div>
+    @if (unread > 0)
     {
         <form method="post" asp-page-handler="ReadAll">
-            <button class="btn btn-sm btn-outline-secondary">Mark all as read</button>
+            <button class="btn btn-ghost"><i class="bi bi-check2-all me-2"></i>Mark all as read</button>
         </form>
     }
 </div>
 
 @if (Model.Items.Count == 0)
 {
-    <p class="text-muted">No notifications yet.</p>
+    <partial name="_Empty" model="@(("bi-inbox", "No notifications yet", "When one of your price alerts fires, you will find it here."))" />
 }
 else
 {
-    <ul class="list-group">
+    <div class="gp-list">
         @foreach (var n in Model.Items)
         {
-            <li class="list-group-item d-flex justify-content-between align-items-center @(n.Read ? "text-muted" : "fw-semibold")">
-                <div>
-                    <a asp-page="/Game" asp-route-id="@n.GameId">@n.Message</a>
-                    <div class="small text-muted">@n.CreatedAt.ToString("yyyy-MM-dd HH:mm") UTC</div>
+            <div class="gp-row @(n.Read ? "" : "gp-unread")">
+                <div class="gp-notif-icon" aria-hidden="true"><i class="bi bi-graph-down-arrow"></i></div>
+                <div class="gp-row-main">
+                    <a class="gp-row-title d-block" asp-page="/Game" asp-route-id="@n.GameId">@n.Message</a>
+                    <div class="small text-muted mt-1">
+                        <i class="bi bi-clock me-1"></i>@n.CreatedAt.ToString("MMM d, yyyy HH:mm") UTC
+                        @if (!n.Read)
+                        {
+                            <span class="gp-pill gp-pill-accent ms-2">New</span>
+                        }
+                    </div>
                 </div>
                 @if (!n.Read)
                 {
-                    <form method="post" asp-page-handler="Read" asp-route-id="@n.Id">
-                        <button class="btn btn-sm btn-outline-primary">Mark as read</button>
-                    </form>
+                    <div class="gp-row-actions">
+                        <form method="post" asp-page-handler="Read" asp-route-id="@n.Id">
+                            <button class="btn btn-ghost btn-sm" aria-label="Mark as read"><i class="bi bi-check2"></i></button>
+                        </form>
+                    </div>
                 }
-            </li>
+            </div>
         }
-    </ul>
+    </div>
 }

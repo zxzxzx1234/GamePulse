@@ -1,73 +1,125 @@
 @page
 @model IndexModel
 @{
-    ViewData["Title"] = "Catalog";
+    ViewData["Title"] = "Market";
+    var i = 0;
 }
 
-<h1 class="mb-3">Catalog</h1>
+<div class="gp-page-head">
+    <div>
+        <div class="gp-eyebrow"><span class="gp-live"></span>Live market · updated hourly</div>
+        <h1>Game market</h1>
+        <p>Steam prices and player counts, tracked like a stock board.</p>
+    </div>
+</div>
 
-<form method="get" class="row g-2 align-items-center mb-3">
-    <div class="col-12 col-md-5">
-        <input asp-for="Q" class="form-control" placeholder="Search games" />
+<div class="gp-stats">
+    <div class="gp-card gp-stat">
+        <span class="gp-stat-icon"><i class="bi bi-controller"></i></span>
+        <div class="gp-stat-label">Games tracked</div>
+        <div class="gp-stat-value">@Model.Total</div>
     </div>
-    <div class="col-7 col-md-3">
-        <select asp-for="Sort" class="form-select">
-            <option value="players">Most players</option>
-            <option value="discount">Biggest discount</option>
-            <option value="price">Lowest price</option>
-            <option value="name">Name</option>
-        </select>
+    <div class="gp-card gp-stat gp-stat-up">
+        <span class="gp-stat-icon"><i class="bi bi-tags"></i></span>
+        <div class="gp-stat-label">On sale now</div>
+        <div class="gp-stat-value">@Model.OnSale</div>
     </div>
-    <div class="col-5 col-md-2">
-        <div class="form-check">
-            <input asp-for="Sale" class="form-check-input" />
-            <label asp-for="Sale" class="form-check-label">On sale</label>
-        </div>
+    <div class="gp-card gp-stat gp-stat-gold">
+        <span class="gp-stat-icon"><i class="bi bi-trophy"></i></span>
+        <div class="gp-stat-label">Best prices ever</div>
+        <div class="gp-stat-value">@Model.BestCount</div>
     </div>
-    <div class="col-12 col-md-2 d-flex gap-2">
-        <button class="btn btn-primary">Apply</button>
-        <a asp-page="/Index" class="btn btn-outline-secondary">Reset</a>
+    <div class="gp-card gp-stat gp-stat-pulse">
+        <span class="gp-stat-icon"><i class="bi bi-activity"></i></span>
+        <div class="gp-stat-label">Playing right now</div>
+        <div class="gp-stat-value">@Model.PlayersNow.ToString("N0")</div>
     </div>
+</div>
+
+<form method="get" class="gp-card gp-toolbar" role="search">
+    <div class="gp-search">
+        <i class="bi bi-search"></i>
+        <input asp-for="Q" type="search" class="form-control" placeholder="Search games" aria-label="Search games" data-autosubmit />
+    </div>
+    <select asp-for="Sort" class="form-select w-auto" aria-label="Sort by" data-autosubmit>
+        <option value="players">Most players</option>
+        <option value="discount">Biggest discount</option>
+        <option value="price">Lowest price</option>
+        <option value="name">Name</option>
+    </select>
+    <div class="form-check form-switch m-0 px-3 py-2">
+        <input asp-for="Sale" class="form-check-input ms-0 me-2" role="switch" data-autosubmit />
+        <label asp-for="Sale" class="form-check-label">On sale only</label>
+    </div>
+    @if (!string.IsNullOrEmpty(Model.Q) || Model.Sale || Model.Sort != "players")
+    {
+        <a asp-page="/Index" class="btn btn-ghost"><i class="bi bi-x-lg me-1"></i>Reset</a>
+    }
+    <noscript><button class="btn btn-primary">Apply</button></noscript>
 </form>
 
 @if (Model.Total == 0)
 {
-    <p class="text-muted">No games tracked yet.</p>
+    <div class="gp-card gp-empty">
+        <div class="gp-empty-icon"><i class="bi bi-hourglass-split"></i></div>
+        <h2>No games tracked yet</h2>
+        <p>The first data arrives with the next hourly collection.</p>
+    </div>
 }
 else if (Model.Rows.Count == 0)
 {
-    <p class="text-muted">No games match your filters.</p>
+    <div class="gp-card gp-empty">
+        <div class="gp-empty-icon"><i class="bi bi-search"></i></div>
+        <h2>No games match your filters</h2>
+        <p>Try a different search or turn off "On sale only".</p>
+        <a asp-page="/Index" class="btn btn-primary">Reset filters</a>
+    </div>
 }
 else
 {
-    <div class="table-responsive">
-        <table class="table align-middle">
-            <thead>
-                <tr><th class="d-none d-sm-table-cell"></th><th>Game</th><th>Price</th><th>Discount</th><th>Players</th></tr>
-            </thead>
-            <tbody>
-                @foreach (var r in Model.Rows)
-                {
-                    <tr>
-                        <td class="d-none d-sm-table-cell"><img class="game-thumb" src="https://cdn.cloudflare.steamstatic.com/steam/apps/@r.Game.AppId/header.jpg" alt="" /></td>
-                        <td>
-                            <a asp-page="/Game" asp-route-id="@r.Game.Id">@r.Game.Name</a>
-                            @if (r.BestPrice)
+    <div class="gp-grid">
+        @foreach (var r in Model.Rows)
+        {
+            var line = r.Line(240, 44);
+            <a class="gp-game" asp-page="/Game" asp-route-id="@r.Game.Id" style="animation-delay:@(Math.Min(i++ * 40, 400))ms">
+                <div class="gp-cover">
+                    <img src="https://cdn.cloudflare.steamstatic.com/steam/apps/@r.Game.AppId/header.jpg" alt="" loading="lazy" />
+                    @if (r.Last?.Discount > 0)
+                    {
+                        <span class="gp-discount">-@r.Last.Discount%</span>
+                    }
+                    @if (r.BestPrice)
+                    {
+                        <span class="gp-pill"><i class="bi bi-trophy-fill"></i>Best price</span>
+                    }
+                </div>
+                <div class="gp-game-body">
+                    <h2 class="gp-game-title">@r.Game.Name</h2>
+                    <div class="gp-spark" title="Players over the last 24 snapshots">
+                        @if (line.Length > 0)
+                        {
+                            <svg viewBox="0 0 240 44" preserveAspectRatio="none" aria-hidden="true">
+                                <polyline points="0,44 @line 240,44" class="gp-spark-fill" />
+                                <polyline points="@line" class="gp-spark-line" />
+                            </svg>
+                        }
+                        else
+                        {
+                            <span class="gp-spark-empty">Collecting pulse data</span>
+                        }
+                    </div>
+                    <div class="gp-game-foot">
+                        <span class="fs-5"><partial name="_Price" model="r.Last" /></span>
+                        <span class="gp-players" title="Players right now">
+                            <span class="gp-live"></span>@(r.Last?.Players?.ToString("N0") ?? "-")
+                            @if (r.Trend is double t)
                             {
-                                <span class="badge bg-warning text-dark ms-1">Best price so far</span>
+                                <span class="@(t >= 0 ? "gp-up" : "gp-down")">@(t >= 0 ? "▲" : "▼")@Math.Abs(t).ToString("0")%</span>
                             }
-                        </td>
-                        <td class="text-nowrap"><partial name="_Price" model="r.Last" /></td>
-                        <td>
-                            @if (r.Last?.Discount > 0)
-                            {
-                                <span class="badge bg-success">-@r.Last.Discount%</span>
-                            }
-                        </td>
-                        <td>@(r.Last?.Players?.ToString("N0") ?? "-")</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+                        </span>
+                    </div>
+                </div>
+            </a>
+        }
     </div>
 }
