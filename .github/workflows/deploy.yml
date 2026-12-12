@@ -1,0 +1,93 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        run: dotnet build GamePulse.slnx -c Release -warnaserror
+      - name: Test
+        run: dotnet test GamePulse.slnx -c Release --no-build
+      - name: Publish and zip
+        run: |
+          for p in Collector Processor Web; do
+            dotnet publish src/GamePulse.$p -c Release -o out/$p
+            (cd out/$p && zip -qr ../../$p.zip .)
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: "*.zip"
+          retention-days: 7
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ steps.web.outputs.url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Resource names
+        id: names
+        run: |
+          sub="${{ vars.AZURE_SUBSCRIPTION_ID }}"
+          s="${sub//-/}"
+          echo "suffix=${s:0:6}" >> "$GITHUB_OUTPUT"
+      - name: Deploy collector
+        run: az functionapp deployment source config-zip -g rg-gamepulse-core -n func-gamepulse-collector-${{ steps.names.outputs.suffix }} --src Collector.zip -o none
+      - name: Check app stack
+        id: app
+        run: |
+          if [ "$(az group exists -n rg-gamepulse-app 2>/dev/null)" = "true" ]; then
+            echo "up=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "up=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::The app stack is down, only the collector was deployed. After up.ps1 run this workflow again."
+          fi
+      - name: Deploy processor
+        if: steps.app.outputs.up == 'true'
+        run: az functionapp deployment source config-zip -g rg-gamepulse-app -n func-gamepulse-processor-${{ steps.names.outputs.suffix }} --src Processor.zip -o none
+      - name: Deploy web
+        id: web
+        if: steps.app.outputs.up == 'true'
+        run: |
+          name=app-gamepulse-${{ steps.names.outputs.suffix }}
+          az webapp deploy -g rg-gamepulse-app -n $name --src-path Web.zip --type zip -o none
+          echo "url=https://$(az webapp show -g rg-gamepulse-app -n $name --query defaultHostName -o tsv)" >> "$GITHUB_OUTPUT"
+      - name: Smoke test
+        if: steps.app.outputs.up == 'true'
+        run: |
+          for i in $(seq 1 30); do
+            v=$(curl -fsS "${{ steps.web.outputs.url }}/api/health" | jq -r .version || true)
+            case "$v" in *"$GITHUB_SHA"*) echo "Live: $v"; exit 0;; esac
+            sleep 10
+          done
+          echo "::error::/api/health does not report $GITHUB_SHA (last: $v)"
+          exit 1
